@@ -186,7 +186,7 @@ Uma task nao aparece no rateio principal se cair em qualquer uma destas condicoe
 | Favorecido vazio ou nao suportado para a distribuidora | Ignorada. |
 | Plano normalizado igual a `sem faturamento` | Ignorada. |
 | Status excluido do rateio | Ignorada. |
-| Status `Novo Cooperado` ainda dentro da carencia por distribuidora | Ignorada para aqueles meses. |
+| Status `Novo Cooperado` ainda dentro da carencia por distribuidora | Ignorada para aqueles meses, exceto quando o plano e Max. |
 | Sem previsao de consumo para UC+mes | Ignorada naquele mes. |
 | Task nova chegou so no delta | Nao e adicionada ate o proximo full sync. |
 | Mes fechado/congelado na `Configuracao` | Linha existente e preservada; linha aberta nao substitui esse mes. |
@@ -204,16 +204,27 @@ Novo Cooperado
 Novo Cooperado - Em Contingencia, com ou sem acento
 ```
 
-A carencia e baseada no mes em que o sync esta rodando, nao na data em que a task virou novo cooperado.
+A carencia e baseada no mes em que o sync esta rodando, nao na data em que a task virou novo cooperado. Planos Max entram a partir do mes atual, independentemente da distribuidora:
 
-| Distribuidora | Mes minimo de alteracao |
+```text
+Max 25% (COPEL/CELESC)
+Max 40% (EMS)
+Max 25% (Alta Tensão)
+Max 11% (Ambar)
+Max 20% (CGH Campo Real)
+Max 20% (ESS)
+MAX 17% (EMS - ALTA TENSÃO)
+```
+
+| Distribuidora (demais planos) | Mes minimo de alteracao |
 | --- | --- |
 | COPEL | Mes atual + 2 meses |
 | AmE | Mes atual + 1 mes |
 | CELESC | Mes atual + 1 mes |
 | Energisa MS | Mes atual + 1 mes |
+| Energisa SS | Mes atual + 1 mes |
 
-Exemplo: se o sync roda em agosto/2026, um novo cooperado COPEL so aparece a partir de `01-10-2026`; AmE, CELESC e Energisa MS aparecem a partir de `01-09-2026`.
+Exemplo: se o sync roda em agosto/2026, um plano Max pode aparecer a partir de `01-08-2026`; para os demais planos, COPEL aparece a partir de `01-10-2026` e AmE, CELESC, Energisa MS e Energisa SS a partir de `01-09-2026`.
 
 ### Duplicidade por UC
 
@@ -454,7 +465,7 @@ Fluxo simplificado de `full_sync()`:
 4. Monta indices da PowerRev para a janela necessaria.
 5. Carrega indice de `Projecao de Consumo`.
 6. Carrega historico de ultimo rateio por distribuidora.
-7. Gera linhas por distribuidora/favorecido aplicando filtros, carencia de novo cooperado, rota e projecao.
+7. Gera linhas por distribuidora/favorecido aplicando filtros, carencia por distribuidora para novo cooperado (exceto planos Max), rota e projecao.
 8. Sincroniza `Geracao Total`.
 9. Le meses fechados/congelados da `Configuracao`.
 10. Valida metas de geracao para todos os meses abertos que serao calculados.
@@ -643,7 +654,7 @@ Para explicar por que uma task nao apareceu, verifique nesta ordem:
 5. O Favorecido `0a73e7b8-febe-4982-9263-06efd75612e1` e suportado para essa distribuidora?
 6. O status esta na lista de exclusao do rateio?
 7. O plano e `Sem faturamento`?
-8. O status e `Novo Cooperado` e o mes A ainda esta antes da carencia?
+8. O status e `Novo Cooperado` e o mes A ainda esta antes da carencia da distribuidora? Planos Max devem entrar desde o mes atual.
 9. A `Projecao de Consumo` tem valor para a UC antiga ou UC Aneel no mes G?
 10. No delta, a linha ja existia na aba? Se nao existia, so entra no proximo full sync.
 11. O mes esta `Fechado` na `Configuracao`?

@@ -22,6 +22,7 @@ O processo (`python -m src.poll`) sempre executa um full sync inicial completo a
 | COPEL | `11TW3jDv8bZYJxPA2sOx73NUdY8QiMbFsgnrfeEopOww` | https://docs.google.com/spreadsheets/d/11TW3jDv8bZYJxPA2sOx73NUdY8QiMbFsgnrfeEopOww/edit | Rateio ativo em `Sion - Matriz`; aba `Helexia PR` preservada como historico fechado. |
 | AmE | `1VK322_aF3N6_JXpvNX2dFEKOn4QKVB9Rz3lZRj7FpOk` | https://docs.google.com/spreadsheets/d/1VK322_aF3N6_JXpvNX2dFEKOn4QKVB9Rz3lZRj7FpOk/edit | Rateio em Sion - Matriz. |
 | Energisa MS | `1usAlgI5WiwLT1aOIy7-yy68EIJ3vFYvcnFwaf22ryyg` | https://docs.google.com/spreadsheets/d/1usAlgI5WiwLT1aOIy7-yy68EIJ3vFYvcnFwaf22ryyg/edit | Rateio ativo: `Sion - Helexia MS`. |
+| Energisa SS | `1MNwtRxLcPwJ1o7md-b0-GxDt86oLbjbM8ZUrpq-fKqw` | https://docs.google.com/spreadsheets/d/1MNwtRxLcPwJ1o7md-b0-GxDt86oLbjbM8ZUrpq-fKqw/edit | Rateio ativo em `Sion - Matriz` e `Campo Real ESS`. |
 | CELESC | `1f3ljN863TAg1joLOnyhoG9Fh125LdIherxpArrxxTsk` | https://docs.google.com/spreadsheets/d/1f3ljN863TAg1joLOnyhoG9Fh125LdIherxpArrxxTsk/edit | Rateio em Sion - Matriz. |
 | Projecoes | `1flNyO53loY__fwO-TDqffAFAOdw7KuyjVM9cYGZmRSI` | https://docs.google.com/spreadsheets/d/1flNyO53loY__fwO-TDqffAFAOdw7KuyjVM9cYGZmRSI/edit | Fonte externa das abas `Projecao de Consumo` e `Projecao de Geracao`. |
 | Pesquisa / Nova UC | `1nhw59fViA8psrshFt7zpqMMZGVYFWnfndPk0AAzGB7E` | https://docs.google.com/spreadsheets/d/1nhw59fViA8psrshFt7zpqMMZGVYFWnfndPk0AAzGB7E/edit | Usada por scripts utilitarios de pesquisa e atualizacao de UC Aneel. |
@@ -69,6 +70,7 @@ Opcoes da distribuidora:
 | --- | --- |
 | COPEL | `12954f6f-86be-48f8-81b6-8df5b118733f` |
 | Energisa MS | `d5d26875-9beb-4c62-85e7-a95d90fb8920` |
+| Energisa SS | `fb1d868b-76f9-4eb2-bef1-1a7241b4a92b` |
 | CELESC | `d4e00593-30b8-423c-b3b6-c7a498d7d435` |
 | AmE | `c19855c6-d4a7-446a-92c9-9e00f213c143` |
 
@@ -126,6 +128,7 @@ As abas de saida do rateio sao organizadas por distribuidora e grupo de rateio:
 | --- | --- | --- |
 | COPEL | `Sion - Matriz`, `Sion - Helexia PR` | Ambos na aba `Sion - Matriz` |
 | Energisa MS | `Sion - Matriz`, `Sion - Helexia MS` | `Sion - Matriz`, `Helexia MS` |
+| Energisa SS | `Sion - Matriz`, `Sion - Campo Real ESS` | `Sion - Matriz`, `Campo Real ESS` |
 | CELESC | `Sion - Matriz` | `Sion - Matriz` |
 | AmE | `Sion - Matriz` | `Sion - Matriz` |
 
@@ -184,7 +187,7 @@ Uma task nao aparece no rateio principal se cair em qualquer uma destas condicoe
 | Favorecido vazio ou nao suportado para a distribuidora | Ignorada. |
 | Plano normalizado igual a `sem faturamento` | Ignorada. |
 | Status excluido do rateio | Ignorada. |
-| Status `Novo Cooperado` ainda dentro da carencia por distribuidora | Ignorada para aqueles meses. |
+| Status `Novo Cooperado` ainda dentro da carencia por distribuidora | Ignorada para aqueles meses, exceto quando o plano e Max. |
 | Sem previsao de consumo para UC+mes | Ignorada naquele mes. |
 | Task nova chegou so no delta | Nao e adicionada ate o proximo full sync. |
 | Mes fechado/congelado na `Configuracao` | Linha existente e preservada; linha aberta nao substitui esse mes. |
@@ -208,16 +211,27 @@ Novo Cooperado
 Novo Cooperado - Em Contingencia, com ou sem acento
 ```
 
-A carencia e baseada no mes em que o sync esta rodando, nao na data em que a task virou novo cooperado.
+A carencia e baseada no mes em que o sync esta rodando, nao na data em que a task virou novo cooperado. Planos Max entram a partir do mes atual, independentemente da distribuidora:
 
-| Distribuidora | Mes minimo de alteracao |
+```text
+Max 25% (COPEL/CELESC)
+Max 40% (EMS)
+Max 25% (Alta Tensão)
+Max 11% (Ambar)
+Max 20% (CGH Campo Real)
+Max 20% (ESS)
+MAX 17% (EMS - ALTA TENSÃO)
+```
+
+| Distribuidora (demais planos) | Mes minimo de alteracao |
 | --- | --- |
 | COPEL | Mes atual + 2 meses |
 | AmE | Mes atual + 1 mes |
 | CELESC | Mes atual + 1 mes |
 | Energisa MS | Mes atual + 1 mes |
+| Energisa SS | Mes atual + 1 mes |
 
-Exemplo: se o sync roda em agosto/2026, um novo cooperado COPEL so aparece a partir de `01-10-2026`; AmE, CELESC e Energisa MS aparecem a partir de `01-09-2026`.
+Exemplo: se o sync roda em agosto/2026, um plano Max pode aparecer a partir de `01-08-2026`; para os demais planos, COPEL aparece a partir de `01-10-2026` e AmE, CELESC, Energisa MS e Energisa SS a partir de `01-09-2026`.
 
 ### Duplicidade por UC
 
@@ -286,7 +300,7 @@ Coeficiente de contingencia padrao:
 | CELESC | `1.00000000` |
 | Demais casos | `0.90000000` |
 
-Energisa MS / Sion - Helexia MS pode ter coeficiente de contingencia configurado na aba `Configuracao`.
+Energisa MS / Sion - Helexia MS e Energisa SS / Sion - Campo Real ESS podem ter coeficiente de contingencia configurado na aba `Configuracao`.
 
 ### Coluna M: novo rateio
 
@@ -336,7 +350,7 @@ Na COPEL, `Sion - Helexia PR` pertence ao grupo de rateio de `Sion - Matriz` e p
 
 A tensao usa o campo `Produto` da ClickUp: a opcao `Cooperativa Grupo A` e alta tensao; as opcoes de Grupo B sao baixa tensao.
 
-As colunas de configuracao de `Sion - Matriz` alimentam o rateio normal nas quatro distribuidoras.
+As colunas de configuracao de `Sion - Matriz` alimentam o rateio normal nas cinco distribuidoras.
 
 ## Aba Geracao Total
 
@@ -360,7 +374,7 @@ Linhas com distribuidora nao mapeada sao ignoradas. Se o Favorecido estiver vazi
 | Caso | Comportamento |
 | --- | --- |
 | Distribuidora com um unico favorecido habilitado, como AmE/CELESC | Assume esse favorecido. |
-| Distribuidora com mais de um favorecido, como COPEL/Energisa MS | A linha pode aparecer em A:F, mas fica fora dos totais mensais G:L. |
+| Distribuidora com mais de um favorecido, como COPEL, Energisa MS ou Energisa SS | A linha pode aparecer em A:F, mas fica fora dos totais mensais G:L. |
 
 Colunas de saida:
 
@@ -389,6 +403,7 @@ As abas de formulario sao sincronizadas no full e no delta:
 | AmE | `Formulario AmE` |
 | CELESC | `Formulario CELESC` |
 | Energisa MS | `Formulario Energisa MS` |
+| Energisa SS | `Formulario Energisa SS` |
 
 A origem de cada formulario e a aba historica de rateio da propria planilha:
 
@@ -462,7 +477,7 @@ Fluxo simplificado de `full_sync()`:
 4. Monta indices da PowerRev para a janela necessaria.
 5. Carrega indice de `Projecao de Consumo`.
 6. Carrega historico de ultimo rateio por distribuidora.
-7. Gera linhas por distribuidora/favorecido aplicando filtros, carencia de novo cooperado, rota e projecao.
+7. Gera linhas por distribuidora/favorecido aplicando filtros, carencia por distribuidora para novo cooperado (exceto planos Max), rota e projecao.
 8. Sincroniza `Geracao Total`.
 9. Le meses fechados/congelados da `Configuracao`.
 10. Valida metas de geracao para todos os meses abertos que serao calculados.
@@ -633,7 +648,7 @@ Esses scripts sao utilitarios pontuais e separados do fluxo normal de full/delta
 | `APP_TIMEZONE` | Timezone de agendamento, padrao `America/Sao_Paulo`. |
 | `GOOGLE_CREDENTIALS_JSON` | Credenciais Service Account em JSON. |
 | `GOOGLE_CREDENTIALS_FILE` | Arquivo local de credenciais, padrao `credentials.json`. |
-| `RATEIO_*_SPREADSHEET_ID` | Sobrescreve IDs das planilhas por distribuidora. |
+| `RATEIO_*_SPREADSHEET_ID` | Sobrescreve IDs das planilhas por distribuidora, incluindo Energisa SS. |
 | `PROJECTION_SPREADSHEET_ID` | Sobrescreve planilha externa de projecoes. |
 | `FULL_SYNC_INTERVAL_S` | Mantido com minimo de 86400s, mas o codigo tambem agenda full diario as 03:00. |
 | `DELTA_SYNC_INTERVAL_S` | Intervalo de delta, padrao `600`. |
@@ -647,11 +662,11 @@ Para explicar por que uma task nao apareceu, verifique nesta ordem:
 1. A task esta em uma das listas do sync principal (`901322296001`, `901321549851`)? Se for task de projeto/lista auxiliar, ela pode alimentar formulario/geracao, mas nao necessariamente o rateio principal.
 2. A task tem UC antiga ou UC Aneel?
 3. Existe outra task com a mesma UC que ganhou a priorizacao?
-4. A distribuidora `84bd83df-2e9f-485f-ae77-0d5c4e02ddf9` resolve para COPEL, AmE, CELESC ou Energisa MS?
+4. A distribuidora `84bd83df-2e9f-485f-ae77-0d5c4e02ddf9` resolve para COPEL, AmE, CELESC, Energisa MS ou Energisa SS?
 5. O Favorecido `0a73e7b8-febe-4982-9263-06efd75612e1` e suportado para essa distribuidora?
 6. O status esta na lista de exclusao do rateio?
 7. O plano e `Sem faturamento`?
-8. O status e `Novo Cooperado` e o mes A ainda esta antes da carencia?
+8. O status e `Novo Cooperado` e o mes A ainda esta antes da carencia da distribuidora? Planos Max devem entrar desde o mes atual.
 9. A `Projecao de Consumo` tem valor para a UC antiga ou UC Aneel no mes G?
 10. No delta, a linha ja existia na aba? Se nao existia, so entra no proximo full sync.
 11. O mes esta `Fechado` na `Configuracao`?

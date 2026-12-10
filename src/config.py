@@ -64,6 +64,13 @@ RATEIO_SHEET_TARGETS = {
         ).strip(),
         "tab_name": os.getenv("RATEIO_ENERGISA_MS_SHEET_TAB", "Sion - Matriz").strip() or "Sion - Matriz",
     },
+    "Energisa SS": {
+        "spreadsheet_id": os.getenv(
+            "RATEIO_ENERGISA_SS_SPREADSHEET_ID",
+            "1MNwtRxLcPwJ1o7md-b0-GxDt86oLbjbM8ZUrpq-fKqw",
+        ).strip(),
+        "tab_name": os.getenv("RATEIO_ENERGISA_SS_SHEET_TAB", "Sion - Matriz").strip() or "Sion - Matriz",
+    },
     "CELESC": {
         "spreadsheet_id": os.getenv(
             "RATEIO_CELESC_SPREADSHEET_ID",
@@ -76,6 +83,7 @@ RATEIO_FAVORECIDO_TABS = {
     "Sion - Matriz": "Sion - Matriz",
     "Sion - Helexia PR": "Helexia PR",
     "Sion - Helexia MS": "Helexia MS",
+    "Sion - Campo Real ESS": "Campo Real ESS",
 }
 PROJECTION_SPREADSHEET_ID = os.getenv(
     "PROJECTION_SPREADSHEET_ID",

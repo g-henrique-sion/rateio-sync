@@ -70,6 +70,7 @@ TAB_ROUTING = {
         "Energisa MS": "d5d26875-9beb-4c62-85e7-a95d90fb8920",
         "CELESC": "d4e00593-30b8-423c-b3b6-c7a498d7d435",
         "AmE": "c19855c6-d4a7-446a-92c9-9e00f213c143",
+        "Energisa SS": "fb1d868b-76f9-4eb2-bef1-1a7241b4a92b",
     },
 }
 

@@ -133,6 +133,7 @@ _DISTRIBUTOR_TARGET_ALIASES = {
     "COPEL": ("COPEL",),
     "AmE": ("AME", "AM E"),
     "Energisa MS": ("ENERGISA MS", "ENERGISA"),
+    "Energisa SS": ("ENERGISA SS",),
     "CELESC": ("CELESC",),
 }
 _RATEIO_HISTORY_TAB = os.getenv("RATEIO_HISTORY_TAB", "Rateio").strip() or "Rateio"
@@ -145,6 +146,7 @@ _FORMULARIO_TABS_BY_DISTRIBUTOR = {
     "AmE": "Formul\u00e1rio AmE",
     "CELESC": "Formul\u00e1rio CELESC",
     "Energisa MS": "Formul\u00e1rio Energisa MS",
+    "Energisa SS": "Formul\u00e1rio Energisa SS",
 }
 _FORMULARIO_COPEL_TAB = _FORMULARIO_TABS_BY_DISTRIBUTOR["COPEL"]
 _FORMULARIO_COPEL_WRITE_COL_COUNT = 8  # A:H
@@ -199,12 +201,14 @@ _SHEETS_SERIAL_BASE = date(1899, 12, 30)
 _RATEIO_FAVORECIDOS_BY_DISTRIBUTOR = {
     "COPEL": ("Sion - Matriz",),
     "Energisa MS": ("Sion - Matriz", "Sion - Helexia MS"),
+    "Energisa SS": ("Sion - Matriz", "Sion - Campo Real ESS"),
     "CELESC": ("Sion - Matriz",),
     "AmE": ("Sion - Matriz",),
 }
 _GENERATION_FAVORECIDOS_BY_DISTRIBUTOR = {
     "COPEL": ("Sion - Matriz", "Sion - Helexia PR"),
     "Energisa MS": ("Sion - Matriz", "Sion - Helexia MS"),
+    "Energisa SS": ("Sion - Matriz", "Sion - Campo Real ESS"),
     "CELESC": ("Sion - Matriz",),
     "AmE": ("Sion - Matriz",),
 }
@@ -217,6 +221,23 @@ _GENERATION_TOTAL_COLUMNS = {
     "Sion - Matriz": (6, 7),
     "Sion - Helexia PR": (8, 9),
     "Sion - Helexia MS": (10, 11),
+    "Sion - Campo Real ESS": (10, 11),
+}
+_GENERATION_TOTAL_COLUMNS_BY_DISTRIBUTOR = {
+    "COPEL": {
+        "Sion - Matriz": (6, 7),
+        "Sion - Helexia PR": (8, 9),
+    },
+    "Energisa MS": {
+        "Sion - Matriz": (6, 7),
+        "Sion - Helexia MS": (10, 11),
+    },
+    "Energisa SS": {
+        "Sion - Matriz": (6, 7),
+        "Sion - Campo Real ESS": (10, 11),
+    },
+    "CELESC": {"Sion - Matriz": (6, 7)},
+    "AmE": {"Sion - Matriz": (6, 7)},
 }
 _GENERATION_TOTAL_MONTH_COL_INDEX = 12
 _RATEIO_CONFIGURATION_MONTH_HEADER = "Alteracao Rateio para o mes"
@@ -228,6 +249,7 @@ _RATEIO_CONFIGURATION_FAVORECIDOS = [
     "Sion - Matriz",
     "Sion - Helexia PR",
     "Sion - Helexia MS",
+    "Sion - Campo Real ESS",
 ]
 _MAX_SPECIAL_BASE_COEFFICIENT = Decimal("100")
 _SPECIAL_ALLOCATION_DEFAULTS = {
@@ -294,6 +316,7 @@ _NEW_COOPERADO_RATEIO_DELAY_MONTHS_BY_DISTRIBUTOR = {
     "AmE": 1,
     "CELESC": 1,
     "Energisa MS": 1,
+    "Energisa SS": 1,
 }
 
 
@@ -562,6 +585,10 @@ def _is_new_cooperado_delayed_status(status_value: str) -> bool:
     return _normalize_status_key(status_value) in _NEW_COOPERADO_DELAYED_STATUS_KEYS
 
 
+def _is_max_plan(plan_value: str) -> bool:
+    return "max" in _normalize_status_key(plan_value).split()
+
+
 def _new_cooperado_rateio_delay_months(distributor: str) -> int:
     return _NEW_COOPERADO_RATEIO_DELAY_MONTHS_BY_DISTRIBUTOR.get(
         str(distributor or "").strip(),
@@ -574,6 +601,7 @@ def _is_rateio_month_blocked_by_new_cooperado_delay(
     rateio_month: str,
     current_month: int,
     distributor: str,
+    plan_value: str = "",
 ) -> bool:
     if not _is_new_cooperado_delayed_status(status_value):
         return False
@@ -584,7 +612,7 @@ def _is_rateio_month_blocked_by_new_cooperado_delay(
 
     first_allowed_month = _add_months(
         current_month,
-        _new_cooperado_rateio_delay_months(distributor),
+        0 if _is_max_plan(plan_value) else _new_cooperado_rateio_delay_months(distributor),
     )
     return rateio_month_int < first_allowed_month
 
@@ -1122,6 +1150,10 @@ def _load_generation_projection_goal_by_month(
     favorecido: str,
 ) -> dict[str, Decimal]:
     distributor = _distributor_for_rateio_spreadsheet(spreadsheet_id)
+    generation_columns = _GENERATION_TOTAL_COLUMNS_BY_DISTRIBUTOR.get(
+        distributor,
+        _GENERATION_TOTAL_COLUMNS,
+    )
     source_favorecidos = tuple(
         source_favorecido
         for source_favorecido in _GENERATION_FAVORECIDOS_BY_DISTRIBUTOR.get(
@@ -1133,9 +1165,9 @@ def _load_generation_projection_goal_by_month(
     if not source_favorecidos:
         source_favorecidos = (favorecido,)
     projected_col_indexes = [
-        _GENERATION_TOTAL_COLUMNS[source_favorecido][0]
+        generation_columns[source_favorecido][0]
         for source_favorecido in source_favorecidos
-        if source_favorecido in _GENERATION_TOTAL_COLUMNS
+        if source_favorecido in generation_columns
     ]
     if not projected_col_indexes:
         raise ValueError(f"Favorecido sem colunas de geração configuradas: {favorecido!r}")
@@ -4467,7 +4499,11 @@ def _build_generation_rows_by_tab() -> dict[str, list[list[str]]]:
             if not month_ref or month_ref in emitted_months:
                 row[12] = ""
                 continue
-            for favorecido, (projected_col, consolidated_col) in _GENERATION_TOTAL_COLUMNS.items():
+            generation_columns = _GENERATION_TOTAL_COLUMNS_BY_DISTRIBUTOR.get(
+                tab_name,
+                _GENERATION_TOTAL_COLUMNS,
+            )
+            for favorecido, (projected_col, consolidated_col) in generation_columns.items():
                 row[projected_col] = _round_projection_value(
                     month_totals_proj.get((favorecido, month_ref), Decimal("0"))
                 )
@@ -5140,10 +5176,11 @@ def full_sync() -> None:
             without_favorecido += 1
             continue
         status_value = extract_task_status(task)
+        plan_value = extract_task_plan(task)
         if _is_status_excluded_from_rateio(status_value):
             without_rateio_status += 1
             continue
-        if _is_plan_excluded_from_rateio(extract_task_plan(task)):
+        if _is_plan_excluded_from_rateio(plan_value):
             without_billing_plan += 1
             continue
         skip_projection = _is_status_excluded_from_projection(status_value)
@@ -5156,6 +5193,7 @@ def full_sync() -> None:
                 rateio_month,
                 current_month,
                 distributor,
+                plan_value,
             ):
                 delayed_new_cooperado_rows += 1
                 continue
@@ -5485,8 +5523,9 @@ def delta_sync(last_updated_ts: int) -> int:
                 without_favorecido += 1
 
             status_value = extract_task_status(task)
+            plan_value = extract_task_plan(task)
             exclude_from_rateio = _is_status_excluded_from_rateio(status_value)
-            exclude_from_plan = _is_plan_excluded_from_rateio(extract_task_plan(task))
+            exclude_from_plan = _is_plan_excluded_from_rateio(plan_value)
             skip_projection = _is_status_excluded_from_projection(status_value)
             uc_ancora = extract_task_uc_ancora(task)
 
@@ -5517,6 +5556,7 @@ def delta_sync(last_updated_ts: int) -> int:
                     rateio_month,
                     current_month,
                     distributor,
+                    plan_value,
                 )
 
                 if (
@@ -5722,12 +5762,8 @@ def delta_sync(last_updated_ts: int) -> int:
             )
         if removed_by_new_cooperado_delay:
             logger.info(
-                (
-                    "Delta ClickUp: %d linhas foram limpas por status Novo Cooperado "
-                    "antes de %d meses a frente."
-                ),
+                "Delta ClickUp: %d linhas foram limpas pela carencia de Novo Cooperado por distribuidora/plano.",
                 removed_by_new_cooperado_delay,
-                _NEW_COOPERADO_RATEIO_DELAY_MONTHS,
             )
         if without_distributor:
             logger.warning(
